@@ -2,10 +2,20 @@ import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import api from "../services/api";
 import Button from "../components/ui/Button";
+import { speakQuestionFunction } from "../utils/speech";
+import { useSpeechRecognition } from "../hooks/useSpeechRecognition";
 
 const Interview = () => {
   const { sessionId } = useParams();
   const navigate = useNavigate();
+  const {
+    transcript,
+    isListening,
+    error,
+    startListening,
+    stopListening,
+    resetTranscript,
+  } = useSpeechRecognition();
 
   const [currentQuestionNo, setCurrentQuestionNo] = useState(1);
   const [currentQuestion, setCurrentQuestion] = useState("");
@@ -14,29 +24,36 @@ const Interview = () => {
   const [answerLoading, setAnswerLoading] = useState(false);
   const [interviewData, setInterviewData] = useState(null);
 
+  useEffect(() => {
+    if (transcript && transcript.trim() !== "") {
+      setUserAnswer(transcript);
+    }
+  }, [transcript]);
+
   const getInterview = async (sessionId) => {
     const response = await api.get(`/interview/${sessionId}`);
 
     const history = response.data?.conversation || [];
-    setInterviewData(response?.data)
+    setInterviewData(response?.data);
 
     setConversation(history);
 
     if (history.length > 0) {
       const latest = history[history.length - 1];
       setCurrentQuestion(latest.question);
+      speakQuestionFunction(latest.question);
       setCurrentQuestionNo(latest.question_number);
     }
   };
 
   const handleSubmitAnswer = async () => {
-    if (userAnswer.trim() == "") return;
+    if (userAnswer.trim() == "" || isListening) return;
 
     setAnswerLoading(true);
-
-    const response = await api.post("/interview/answer", {
+    try{
+      const response = await api.post("/interview/answer", {
       session_id: sessionId,
-      answer: userAnswer
+      answer: userAnswer,
     });
 
     setAnswerLoading(false);
@@ -47,16 +64,27 @@ const Interview = () => {
     if (updatedHistory.length > 0) {
       const latest = updatedHistory[updatedHistory.length - 1];
       setCurrentQuestion(latest.question);
+      speakQuestionFunction(latest.question);
       setCurrentQuestionNo(latest.question_number);
     }
 
     setUserAnswer("");
+    resetTranscript();
 
     const stage = response?.data?.stage;
-    if(stage === "COMPLETED"){
-      navigate(`/report/${sessionId}`,{ state: { interviewData: response?.data }});
+
+    if (stage === "COMPLETED") {
+      navigate(`/report/${sessionId}`, {
+        state: { interviewData: response?.data },
+      });
     }
     console.log(response);
+    } catch (error) {
+      console.error("Answer submission failed", error);
+    } finally {
+      setAnswerLoading(false)
+    }
+    
   };
 
   useEffect(() => {
@@ -68,7 +96,6 @@ const Interview = () => {
   return (
     <div className="min-h-screen bg-[#0b0e14] text-white">
       <div className="max-w-4xl mx-auto px-4 py-10 md:px-6">
-
         {/* Header */}
         <div className="mb-8">
           <span className="inline-block text-xs font-semibold tracking-wide text-orange-400 bg-orange-400/10 px-2.5 py-1 rounded-md mb-3">
@@ -87,7 +114,8 @@ const Interview = () => {
           </div>
 
           <p className="text-gray-400 mt-2 text-sm">
-            Answer each question carefully — your responses are evaluated by the AI interviewer.
+            Answer each question carefully — your responses are evaluated by the
+            AI interviewer.
           </p>
         </div>
 
@@ -99,7 +127,10 @@ const Interview = () => {
             </h2>
 
             {previousQAs.map((item, index) => (
-              <div key={index} className="rounded-xl border border-gray-800 bg-[#131722] p-5">
+              <div
+                key={index}
+                className="rounded-xl border border-gray-800 bg-[#131722] p-5"
+              >
                 <div className="flex items-center justify-between mb-3">
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium text-orange-300 bg-orange-400/10 px-2.5 py-1 rounded-full">
                     Q{item.question_number || index + 1}
@@ -136,7 +167,9 @@ const Interview = () => {
               {currentQuestionNo}
             </div>
             <div>
-              <p className="text-sm font-semibold text-white">Current question</p>
+              <p className="text-sm font-semibold text-white">
+                Current question
+              </p>
               <p className="text-xs text-gray-500">Take your time to answer</p>
             </div>
           </div>
@@ -147,24 +180,56 @@ const Interview = () => {
             </h2>
 
             <div className="mt-7">
-              <label htmlFor="answer" className="block text-sm font-medium text-gray-300 mb-2">
+              <label
+                htmlFor="answer"
+                className="block text-sm font-medium text-gray-300 mb-2"
+              >
                 Your answer
               </label>
-              <input
+              <textarea
                 name="answer"
-                type="text"
                 value={userAnswer}
-                onChange={(e) => {
-                  setUserAnswer(e.target.value);
-                }}
-                placeholder="Type your answer here..."
-                className="w-full rounded-lg border border-gray-700 bg-[#0b0e14] px-4 py-3 text-white placeholder:text-gray-600 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400"
+                onChange={(e) => setUserAnswer(e.target.value)}
+                placeholder="Type your answer or use the microphone..."
+                rows={5}
+                className="w-full rounded-lg border border-gray-700 bg-[#0b0e14] px-4 py-3 text-white placeholder:text-gray-600 focus:outline-none focus:border-sky-400"
               />
+              <div className="flex items-center gap-3 mt-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetTranscript();
+                    setUserAnswer("");
+                    startListening();
+                  }}
+                  disabled={isListening || answerLoading}
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  🎤 Start Speaking
+                </button>
+
+                <button
+                  type="button"
+                  onClick={stopListening}
+                  disabled={!isListening}
+                  className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50"
+                >
+                  ⏹ Stop
+                </button>
+              </div>
+
+              {isListening && (
+                <p className="text-green-400 text-sm mt-3">
+                  Listening... Speak your answer.
+                </p>
+              )}
+
+              {error && <p className="text-red-400 text-sm mt-3">{error}</p>}
             </div>
 
             <div className="mt-5 flex justify-end">
               <Button
-                disabled={answerLoading || !userAnswer.trim()}
+                disabled={answerLoading || isListening || !userAnswer.trim()}
                 onClick={() => {
                   handleSubmitAnswer();
                 }}
@@ -183,4 +248,4 @@ const Interview = () => {
   );
 };
 
-export default Interview; 
+export default Interview;
