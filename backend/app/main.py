@@ -28,7 +28,8 @@ app.include_router(rag_route.router)
 app.include_router(interview_route.router)
 
 app.add_middleware(CORSMiddleware,
-                    allow_origins=["http://localhost:5173"],  # your frontend's exact URL
+                    allow_origins=["http://localhost:5173", 
+                    "https://interview-ai-theta-ten.vercel.app"],  # your frontend's exact URL
                     allow_credentials=True,
                     allow_methods=["*"],
                     allow_headers=["*"],)

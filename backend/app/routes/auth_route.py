@@ -18,7 +18,7 @@ async def login(credentials: LoginSchema, response: Response):
     token = create_access_token({"user_id": str(user.id),
                                  "email": user.email})
     
-    response.set_cookie(key="access_token", value=token, httponly=True, secure=False, samesite="Lax", max_age=86400)
+    response.set_cookie(key="access_token", value=token, httponly=True, secure=True, samesite="none", max_age=86400,  path="/")
     return {"message": "Login Successful", "user": user}
 
 @router.post("/signup")
@@ -28,12 +28,12 @@ async def signup(user: NewUserSignup, response: Response):
     
     token = create_access_token({"user_id": str(new_user.id),
                                  "email": new_user.email})
-    response.set_cookie(key="access_token", value=token, httponly=True, secure=False, samesite="Lax", max_age=86400)
+    response.set_cookie(key="access_token", value=token, httponly=True, secure=True, samesite="none", max_age=86400,  path="/")
     return {"message": "Signup Successful", "user": new_user}
 
 @router.post("/logout")
 async def Logout(response:Response):
-    response.delete_cookie("access_token")
+    response.delete_cookie(key="access_token", path="/", secure=True, samesite="none", httponly=True)
 
     return {"message": "Logged Out Successfully"}   
 

@@ -15,4 +15,3 @@ def add_resume_to_vector_store(resume_id: str, chunks:list[str], user_id: str):
                            metadatas=[{"resume_id": resume_id, "user_id": user_id} for _ in chunks]
                            )
 
-    
