@@ -4,7 +4,7 @@ export const speakQuestionFunction = (question) =>{
     const utterance = new SpeechSynthesisUtterance(question);
     utterance.lang = 'en-IN';
 
-    utterance.rate = 1.4; // Set the speech rate (0.1 to 10)
+    utterance.rate = 1.6; // Set the speech rate (0.1 to 10)
     utterance.pitch = 1.0;
     utterance.volume = 1.0; // Set the volume (0 to 1)
 

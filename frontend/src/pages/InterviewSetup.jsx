@@ -5,6 +5,7 @@ import api from "../services/api";
 
 const InterviewSetup = () => {
   const [allResumes, setAllResumes] = useState([]);
+  const [loading, setLoading] = useState(false);
   const [selectedResume, setSelectedResume] = useState(null);
   const [targetRole, setTargetRole] = useState("");
   const [interviewType, setInterviewType] = useState(null);
@@ -16,15 +17,16 @@ const InterviewSetup = () => {
   const handleUpload = async (e) => {
     const file = e.target.files[0];
 
-    if (!file) return;
+    if (!file || loading) return;
 
     const formData = new FormData();
     formData.append("file", file);
-
+    
+    setLoading(true);
     try {
       const response = await api.post("/resume/upload", formData);
 
-      const newResume = response.data;
+      const newResume = {...response.data , filename: file.name};
 
       // Add uploaded resume to the list
       setAllResumes((prevResumes) => [...prevResumes, newResume]);
@@ -33,10 +35,12 @@ const InterviewSetup = () => {
       setSelectedResume(newResume.resume_id);
     } catch (err) {
       console.error("Error uploading resume:", err);
+    } finally{
+      setLoading(false);
+      // Allows selecting the same file again
+      e.target.value = "";
     }
-
-    // Allows selecting the same file again
-    e.target.value = "";
+    
   };
 
   const getAllResumes = async () => {
@@ -70,7 +74,7 @@ const InterviewSetup = () => {
      }
   }
 
-  const isFormCompleted = selectedResume && targetRole?.trim() && interviewType && noOfQues > 0 && difficulty;
+  const isFormCompleted = !loading && selectedResume && targetRole?.trim() && interviewType && noOfQues > 0 && difficulty;
 
   return (
     <div className="min-h-screen p-6 md:p-10">
@@ -154,15 +158,15 @@ const InterviewSetup = () => {
                     className="w-11 h-11 rounded-lg bg-orange-400/10
                                   flex items-center justify-center"
                   >
-                    <i className="ri-upload-cloud-2-line text-2xl text-orange-400"></i>
+                    {loading ?(<div className = "w-6 h-5 border-2 border-orange-400 border-t-transparent rounded-full animate-spin"></div>):(<i className="ri-upload-cloud-2-line text-orange-400 text-2xl"></i>)}
                   </div>
 
                   <div>
                     <h3 className="text-sm font-medium text-white">
-                      Upload New Resume
+                      {loading ? "Uploading..." : "Upload New Resume"}
                     </h3>
 
-                    <p className="text-xs text-gray-500 mt-1">PDF files only</p>
+                    <p className="text-xs text-gray-500 mt-1">{loading ? "Please wait..." : "PDF files only"}</p>
                   </div>
                 </div>
 
@@ -170,6 +174,7 @@ const InterviewSetup = () => {
                   type="file"
                   accept=".pdf"
                   onChange={handleUpload}
+                  disabled={loading}
                   className="hidden"
                 />
               </Card>

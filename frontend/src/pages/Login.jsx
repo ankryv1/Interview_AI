@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import api from "../services/api";
 import {useAuth} from "../context/AuthContext";
@@ -114,7 +114,7 @@ const Login = () => {
  
           <p className="text-center text-gray-600 text-sm mt-8">
             Don't have an account?{" "}
-            <Link to="/signup" className="text-blue-600 font-medium hover:underline">
+            <Link to="/signup" className="text-green-600 font-medium hover:underline">
               Sign up
             </Link>
           </p>
