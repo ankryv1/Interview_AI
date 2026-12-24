@@ -3,9 +3,8 @@ from app.rag.embeddings import embedding_model
 from app.rag.splitter import text_splitter
 
 
-
 vector_store =  Chroma(
-        collection_name="resume_collection",
+        collection_name="resume_collection_v2",
         embedding_function=embedding_model,
         persist_directory="chroma_db"
     )
