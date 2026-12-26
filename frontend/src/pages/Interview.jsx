@@ -47,48 +47,54 @@ const Interview = () => {
   };
 
   const handleSubmitAnswer = async () => {
-    if (userAnswer.trim() == "" || isListening) return;
+    if (userAnswer.trim() == "" || isListening || answerLoading) return;
 
     setAnswerLoading(true);
-    try{
+    try {
       const response = await api.post("/interview/answer", {
-      session_id: sessionId,
-      answer: userAnswer,
-    });
-
-    setAnswerLoading(false);
-
-    const updatedHistory = response.data?.conversation || [];
-    setConversation(updatedHistory);
-
-    if (updatedHistory.length > 0) {
-      const latest = updatedHistory[updatedHistory.length - 1];
-      setCurrentQuestion(latest.question);
-      speakQuestionFunction(latest.question);
-      setCurrentQuestionNo(latest.question_number);
-    }
-
-    setUserAnswer("");
-    resetTranscript();
-
-    const stage = response?.data?.stage;
-
-    if (stage === "COMPLETED") {
-      navigate(`/report/${sessionId}`, {
-        state: { interviewData: response?.data },
+        session_id: sessionId,
+        answer: userAnswer,
       });
-    }
-    console.log(response);
+
+      const stage = response?.data?.stage;
+
+      if (stage === "COMPLETED") {
+        window.speechSynthesis.cancel();
+        navigate(`/report/${sessionId}`, {
+          replace: true,
+          state: { interviewData: response?.data },
+        });
+
+        return;
+      }
+
+      const updatedHistory = response.data?.conversation || [];
+      setConversation(updatedHistory);
+
+      if (updatedHistory.length > 0) {
+        const latest = updatedHistory[updatedHistory.length - 1];
+        setCurrentQuestion(latest.question);
+        speakQuestionFunction(latest.question);
+        setCurrentQuestionNo(latest.question_number);
+      }
+
+      setUserAnswer("");
+      resetTranscript();
+
+      console.log(response);
     } catch (error) {
       console.error("Answer submission failed", error);
     } finally {
-      setAnswerLoading(false)
+      setAnswerLoading(false);
     }
-    
   };
 
   useEffect(() => {
     getInterview(sessionId);
+
+    return () => {
+      window.speechSynthesis.cancel();
+    };
   }, [sessionId]);
 
   const previousQAs = conversation.slice(0, conversation.length - 1);
@@ -198,6 +204,7 @@ const Interview = () => {
                 <button
                   type="button"
                   onClick={() => {
+                    window.speechSynthesis.cancel();
                     resetTranscript();
                     setUserAnswer("");
                     startListening();
